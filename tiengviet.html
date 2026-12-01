@@ -12418,8 +12418,31 @@ const ctSents = l => (SENT_BY_LESSON[l]||[]).filter(s=>s.ct);
 const ctLessons = () => sentLessons().filter(l => ctSents(l).length);
 // 시험지 문장 "전체" = 모든 단원 문장 합집합 (옛 SENTS 53개와 별개. 단원 추가 시 자동 반영)
 const allSentences = () => sentLessons().flatMap(l => SENT_BY_LESSON[l] || []);
-/* 시험지 문장 풀 — 예전엔 '발음 예문(lr)'을 제외했으나 사용자 요청으로 다시 포함(2026-07-04). @/lr 표시는 데이터에 남겨둠(다시 제외하려면 .filter(s=>!s.lr) 추가) */
-const paperSents = l => (SENT_BY_LESSON[l]||[]);
+/* 시험지 문장 풀: 예전엔 '발음 예문(lr)'을 제외했으나 사용자 요청으로 다시 포함(2026-07-04). @/lr 표시는 데이터에 남겨둠(다시 제외하려면 .filter(s=>!s.lr) 추가)
+   2026-11-29 사용자 요청("시험지의 문장 문제에서 종종 2문장이 한꺼번에 한 문제로 나와"): 베트남어와 한국어가 둘 다 한 문장인 줄만 씀.
+   대화 한 차례, '질문 + 지시문'처럼 한 줄에 두 문장 이상이 든 줄은 문장 연습·대화 연습에는 그대로 있고 시험지 2부에만 안 나옴. */
+const paperSents = l => (SENT_BY_LESSON[l]||[]).filter(paperOneSent);
+/* 한 줄에 문장이 몇 개인지 셈. 문장 끝(. ! ? …) 뒤에 빈칸이 오고 다음 글자가 이어지면 새 문장.
+   괄호(상황 설명)와 따옴표(인용) 안은 안 셈. '...,'처럼 쉼표 따위가 바로 오거나, 소문자로 이어지면(v.v. và) 같은 문장.
+   한국어는 대소문자가 없어 말줄임표가 문장 끝인지 가릴 수 없으므로 말줄임표는 안 셈(베트남어 쪽이 가려 줌).
+   Tp.(Thành phố) 같은 약자는 문장 끝이 아님. ⚠️ 뒤보기(lookbehind) 정규식 쓰지 말 것(옛 Safari) */
+function sentCount(t, ko){
+  const x = String(t||"").trim()
+    .replace(/\b(Tp|TP)\. /g, "$1 ")
+    .replace(/\([^()]*\)/g, " ")
+    .replace(/“[^”]*”/g, "Q").replace(/"[^"]*"/g, "Q").replace(/'[^']*'/g, "Q");
+  const re = /([.!?…]+)["”’»)]*\s+(\S)/g;
+  let n = 1, m;
+  while((m = re.exec(x))){
+    const p = m[1], c = m[2];
+    if(c === "," || c === ";" || c === ":") continue;
+    if(ko && (p.indexOf("..") >= 0 || p.indexOf("…") >= 0)) continue;
+    if(c !== c.toUpperCase() && c === c.toLowerCase()) continue;
+    n++;
+  }
+  return n;
+}
+const paperOneSent = s => sentCount(s.vn) === 1 && sentCount(s.en, true) === 1;
 const allPaperSentences = () => sentLessons().flatMap(l => paperSents(l));
 
 /* =========================================================
